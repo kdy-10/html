@@ -229,6 +229,10 @@ function drawNotes() {
       if (!list.length) return [];
       const head = document.createElement('li');
       head.className = 'head'; head.textContent = x.name;
+      if (x.fileId && x.fileId !== 'notes') { // 앱 이름을 누르면 그 앱을 탭으로 열기
+        head.setAttribute('role', 'button');
+        head.onclick = () => openNoteApp(x);
+      }
       return [head, ...list];
     });
   $('noteList').replaceChildren(...rows);
@@ -330,16 +334,17 @@ $('noteNow').onclick = async () => {
   await addRequest('notes', lineOf(saved.g, saved.it), [saved.it.id]);
 };
 // 고른 노트의 앱을 뷰어의 탭으로 열기 (이미 열려 있으면 그 탭으로 이동)
-$('noteOpen').onclick = async () => {
-  if (group()?.fileId === 'claude') { closeFolder(); openClaude(); return openNotes('claude'); }
-  if (group()?.fileId === 'record') { closeFolder(); openRecord(); return openNotes('record'); }
-  const rec = (await load()).find(r => r.id === group()?.fileId);
+async function openNoteApp(g) {
+  if (g?.fileId === 'claude') { closeFolder(); openClaude(); return openNotes('claude'); }
+  if (g?.fileId === 'record') { closeFolder(); openRecord(); return openNotes('record'); }
+  const rec = (await load()).find(r => r.id === g?.fileId);
   if (!rec) return say('앱을 찾지 못했습니다. 휴지통에 있는지 확인해 주세요.');
   closeFolder();
   if (rec.terminal) { $('proxy').value = ''; $('proxy').focus(); await openTerminal(); } // 누른 직후에 옮겨야 바로 입력됨
   else run(rec);
   await openNotes(rec.id); // 앱으로 옮겨가도 노트는 열린 채로
-};
+}
+$('noteOpen').onclick = () => openNoteApp(group());
 $('noteAddApp').onclick = async () => {
   const name = (await ask('노트를 만들 앱 이름', { input: '' }) || '').trim();
   if (!name) return;
