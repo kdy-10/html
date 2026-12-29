@@ -407,8 +407,10 @@ function closeTab(id) {
   show();
 }
 
+// 노트에서 앱을 열 때는 패널을 닫았다 다시 열지 않음 (깜빡임)
+let keepNotes = false;
 async function home(yes) {
-  $('panel').hidden = true;
+  if (!keepNotes) $('panel').hidden = true;
   if (!yes) { $('view').hidden = false; $('home').hidden = true; return; }
   const rec = tabs.get(current)?.rec;
   tellHidden(null);

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""history.json(뷰어·앱 업데이트 기록)을 git 기록과 지금 파일에서 다시 만듭니다.
+"""history.json(뷰어·앱 업데이트 기록)에 지금 파일의 새 버전을 덧붙입니다.
 버전을 올린 뒤, commit 하기 전에 실행합니다: python3 -I history.py"""
-import datetime, json, os, re, subprocess
+import datetime, json, os, re
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 KST = datetime.timezone(datetime.timedelta(hours=9))
@@ -13,9 +13,6 @@ VIEWER = [r'id=["\']viewerVer["\'][^>]*>\s*v([\d.]+)', r"html-viewer-v([\d.]+)"]
 APP = [r'<meta\s+name=["\'](?:app-)?version["\']\s+content=["\']v?([\d.]+)',
        r'\b(?:APP_)?VERSION\s*=\s*["\']v?([\d.]+)["\']', r'\bid=["\']ver["\'][^>]*>\s*v([\d.]+)\s*<',
        r'>\s*v(\d+(?:\.\d+)*)\s*</']
-
-def git(*a):
-    return subprocess.run(['git', '-C', ROOT, *a], capture_output=True, text=True, errors='replace').stdout
 
 def norm(v):  # v1.9 = v1.09, v6 = v6.00
     a = v.strip('.').split('.')
@@ -35,47 +32,34 @@ def version(path, read):
 def stamp(t):
     return t.astimezone(KST).strftime('%Y-%m-%d %H:%M')
 
+# 번호를 다시 매기기 전 표기가 남은 파일 (starlight_dash 는 명시적으로 시킨 뒤에 바꿈)
+OLD = {'Starlight Dash': {'v2.01': 'v1.11'}}
+SAME = {'tongtong_run': 'Geometry Run', '터미널 훈련소': 'Terminal'}
+
 def build():
-    # 이미 적힌 줄은 그대로 두고 새 버전만 더함 (git 기록이 일부만 있어도 지워지지 않음)
-    seen, rows = {}, []
+    # 적혀 있는 줄은 그대로 두고, 지금 파일에 있는 새 버전만 더함
     try:
         with open(os.path.join(ROOT, 'history.json'), encoding='utf-8') as f:
-            rows = json.load(f)[::-1]
+            rows = json.load(f)
     except OSError:
-        pass
-    for _, name, v in rows:
-        seen.setdefault(name.replace(' 초기', ''), set()).add(v)
-        if name == 'Viewer':
-            seen['_counted'] = True
-    def add(when, path, v):
-        name = APPS[path]
-        if v and v not in seen.setdefault(name, set()):
-            seen[name].add(v)
-            # 1.xx 로 세기 전의 정수 번호(v1~v42)는 '초기'로 구분
-            early = path == 'index.html' and v.endswith('.00') and int(v[1:-3]) >= 1 and not seen.get('_counted')
-            if path == 'index.html' and not v.endswith('.00'):
-                seen['_counted'] = True
-            rows.append([when, name + (' 초기' if early else ''), v])
-    for line in git('log', '--reverse', '--format=%H %cI').split('\n'):
-        if not line:
-            continue
-        sha, iso = line.split()
-        when = stamp(datetime.datetime.fromisoformat(iso))
-        changed = git('diff-tree', '--root', '--no-commit-id', '--name-only', '-r', sha).split('\n')
-        read = lambda p: git('show', f'{sha}:{p}')
-        for path in APPS:
-            if path in changed or (path == 'index.html' and 'sw.js' in changed):
-                add(when, path, version(path, read))
-    now = stamp(datetime.datetime.now(KST))
+        rows = []
+    seen = {(SAME.get(n, n), v) for _, n, v in rows}
+    now = datetime.datetime.now(KST).strftime('%Y-%m-%d %H:%M')
+
     def read(p):
         try:
             with open(os.path.join(ROOT, p), encoding='utf-8', errors='replace') as f:
                 return f.read()
         except OSError:
             return ''
-    for path in APPS:
-        add(now, path, version(path, read))
-    return sorted(rows, key=lambda r: r[0])[::-1]
+    new = []
+    for path, name in APPS.items():
+        v = version(path, read)
+        v = OLD.get(name, {}).get(v, v)
+        if v and (name, v) not in seen:
+            seen.add((name, v))
+            new.append([now, name, v])
+    return new + rows
 
 if __name__ == '__main__':
     rows = build()

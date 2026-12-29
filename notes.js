@@ -335,14 +335,17 @@ $('noteNow').onclick = async () => {
 };
 // 고른 노트의 앱을 뷰어의 탭으로 열기 (이미 열려 있으면 그 탭으로 이동)
 async function openNoteApp(g) {
-  if (g?.fileId === 'claude') { closeFolder(); openClaude(); return openNotes('claude'); }
-  if (g?.fileId === 'record') { closeFolder(); openRecord(); return openNotes('record'); }
-  const rec = (await load()).find(r => r.id === g?.fileId);
-  if (!rec) return say('앱을 찾지 못했습니다. 휴지통에 있는지 확인해 주세요.');
+  const screen = g?.fileId === 'claude' ? openClaude : g?.fileId === 'record' ? openRecord : null;
+  const rec = screen ? null : (await load()).find(r => r.id === g?.fileId);
+  if (!screen && !rec) return say('앱을 찾지 못했습니다. 휴지통에 있는지 확인해 주세요.');
   closeFolder();
-  if (rec.terminal) { $('proxy').value = ''; $('proxy').focus(); await openTerminal(); } // 누른 직후에 옮겨야 바로 입력됨
-  else run(rec);
-  await openNotes(rec.id); // 앱으로 옮겨가도 노트는 열린 채로
+  keepNotes = true;
+  try {
+    if (screen) screen();
+    else if (rec.terminal) { $('proxy').value = ''; $('proxy').focus(); await openTerminal(); } // 누른 직후에 옮겨야 바로 입력됨
+    else run(rec);
+  } finally { keepNotes = false; }
+  await openNotes(screen ? g.fileId : rec.id); // 앱으로 옮겨가도 노트는 열린 채로
 }
 $('noteOpen').onclick = () => openNoteApp(group());
 $('noteAddApp').onclick = async () => {
