@@ -234,3 +234,7 @@ dialog .row-btn .chev{margin-left:auto;color:var(--soft)}
 /* 목록을 스크롤해도 위의 요청 버튼·상태 줄에 붙지 않게, 잘리는 선을 아래로 내림 */
 #panel[data-view=list] #noteList,#pickBox{margin-top:4px;padding-top:0}
 #replyBox button.more{display:block;width:100%;font-size:13px}
+/* 업데이트 기록 */
+.history-row{display:flex;justify-content:space-between;gap:10px;padding:8px 4px;border-top:1px solid var(--line);font-size:13px;text-align:right}
+.history-row:first-child{border-top:0}
+.history-when{flex:none;color:var(--soft);font-variant-numeric:tabular-nums}

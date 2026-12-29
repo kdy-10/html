@@ -456,6 +456,21 @@ $('syncClose').onclick = () => $('syncBox').close();
 
 // ── 백업 ──
 $('backup').onclick = () => $('backupBox').showModal();
+// 버전 글자를 누르면 뷰어와 앱의 업데이트 기록 (history.json 은 history.py 가 만듦)
+$('viewerVer').onclick = async () => {
+  $('backupBox').close();
+  const list = $('historyList');
+  list.replaceChildren(el('p', 'hint', '불러오는 중'));
+  $('historyBox').showModal();
+  try {
+    const text = await fresh('history.json').catch(() => fetch('history.json').then(r => r.ok ? r.text() : Promise.reject()));
+    list.replaceChildren(...JSON.parse(text).map(([when, name, v]) => {
+      const row = el('div', 'history-row');
+      row.append(el('span', 'history-when', when), el('span', '', `${name} ${v}`));
+      return row;
+    }));
+  } catch { list.replaceChildren(el('p', 'hint', '기록을 불러오지 못했어요')); }
+};
 $('export').onclick = async () => {
   $('backupBox').close();
   const data = { app: 'html-viewer', version: 1, files: await loadAll(), notes: groups, wallpaper: wall, dirs: await loadDirs(), termDirs: await loadTermDirs() };
