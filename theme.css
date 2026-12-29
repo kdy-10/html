@@ -238,3 +238,4 @@ dialog .row-btn .chev{margin-left:auto;color:var(--soft)}
 .history-row{display:flex;justify-content:space-between;gap:10px;padding:8px 4px;border-top:1px solid var(--line);font-size:13px;text-align:right}
 .history-row:first-child{border-top:0}
 .history-when{flex:none;color:var(--soft);font-variant-numeric:tabular-nums}
+#backupBox .sheet{padding-bottom:9px}
