@@ -14,7 +14,7 @@ const pad = v => v && v.replace(/\.(\d)(?!\d)/, '.0$1');
 // 앱 버전: 잠깐 썼던 v6.00 같은 표기는 v6과 같은 버전으로 본다
 const bare = v => v && v.replace(/\.00$/, '');
 // 앱 번호를 1.00부터 다시 매김(2026-12-30). 그 전에 저장된 앱은 번호가 낮아져도 한 번 새로 받음
-const NUMBERING = 2;
+const NUMBERING = 3;
 const older = (next, now) => next && now && next.localeCompare(now, 'en', { numeric: true }) < 0;
 
 let updating = null, checkedAt = 0;
