@@ -1,9 +1,9 @@
 [
-  { "file": "file_box.html" },
-  { "file": "geometry_run.html" },
-  { "file": "line_drop.html" },
-  { "file": "mathemia.html" },
-  { "file": "music-player.html" },
-  { "file": "photo_box.html" },
-  { "file": "starlight_dash.html" }
+  { "file": "file_box.html", "add": true },
+  { "file": "geometry_run.html", "add": true },
+  { "file": "line_drop.html", "add": true },
+  { "file": "mathemia.html", "add": true },
+  { "file": "music-player.html", "add": true },
+  { "file": "photo_box.html", "add": true },
+  { "file": "starlight_dash.html", "add": true }
 ]
