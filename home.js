@@ -290,6 +290,9 @@ async function saveHomeOrder(keys) {
   for (const d of dirs) { const i = keys.indexOf('f' + d.id); if (i >= 0) d.order = i; }
   await saveDirs(dirs);
   if (keys.includes('f' + TERM)) await req(meta('readwrite').put(keys.indexOf('f' + TERM), 'termorder'));
+  await saveAppOrder(keys);
+}
+async function saveAppOrder(keys) {
   for (const rec of await load()) {
     const i = keys.indexOf('a' + rec.id);
     if (i >= 0) { rec.order = i; await save(rec); }
@@ -431,9 +434,7 @@ sortable($('list'), 'li', {
   onDrop: async (els, { el: held, merge, cancelled }) => {
     if (cancelled) return render();
     if (merge) await addToFolder(held.dataset.key, merge.dataset.key);
-    else {
-      await saveHomeOrder(els.map(li => li.dataset.key));
-    }
+    else await saveHomeOrder(els.map(li => li.dataset.key));
     await render();
   }
 });
@@ -451,10 +452,7 @@ sortable($('folderList'), 'li', {
       const keys = els.map(li => li.dataset.key).filter(k => k !== 'back');
       const { term } = opened;
       await saveDirsOf(term, (await dirsOf(term)).map(d => keys.includes('f' + d.id) ? { ...d, order: keys.indexOf('f' + d.id) } : d));
-      for (const rec of await load()) {
-        const i = keys.indexOf('a' + rec.id);
-        if (i >= 0) { rec.order = i; await save(rec); }
-      }
+      await saveAppOrder(keys);
     }
     await render();
     await drawFolder();

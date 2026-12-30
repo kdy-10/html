@@ -50,7 +50,6 @@ async function cancelAsks(list) {
   return started;
 }
 // 요청한 노트 항목에 상태 표시: 예약 중(위쪽 화살표)·대기(멈춘 시계)·작업 중(바늘이 도는 시계) / 답 받음(반영된 버전, 버전이 없으면 체크 그림). 목록은 다시 그리지 않고 표시만 바꿈
-// 고친 답에 처음 적힌 버전 번호
 const started = m => !!m.sentAt && !!box.progress?.includes(m.id);
 // 이번에 보낸 묶음의 진행: 답이 아직 없는 요청(12시간 안)부터 지금까지 보낸 항목 가운데 끝난 개수
 function progressText() {
@@ -62,6 +61,7 @@ function progressText() {
   const all = new Set(sent.filter(m => m.sentAt >= from).flatMap(ids)), left = new Set(open.flatMap(ids));
   return `${all.size}개 중 ${all.size - left.size}개 완료`;
 }
+// 고친 답에 처음 적힌 버전 번호
 const fixedIn = id => isFix(id) ? answerFor(id).match(/v\d+(\.\d+)*/)?.[0] : undefined;
 // 분침은 5초에 한 바퀴, 시침은 실제 시계처럼 그 1/12 속도(60초에 한 바퀴)
 function runClock() {
@@ -224,7 +224,7 @@ const dayOf = t => new Date(t).toLocaleDateString('ko', { month: 'long', day: 'n
 function mine(m) {
   if (m.kind !== 'notes') return bubble('me', m.text);
   const d = bubble('me notes', '');
-  for (const item of textOf(m).split(/\n(?=- \[)/)) {
+  for (const item of chunks(textOf(m))) {
     const [, app, text] = item.match(/^- \[([^\]]*)\] ([\s\S]*)$/) || [0, '', item];
     const row = bubble('item', '');
     row.append(bubble('tag', app), bubble('what', text.replace(/\n {2}/g, '\n')));
@@ -240,21 +240,21 @@ function welcome(text) {
   return d;
 }
 // ── 수정 노트의 답변 화면: 요청 하나에 카드 하나 ──
+const plain = text => text.replace(/\*\*|`/g, ''); // 답의 굵게·코드 표시는 떼고 보여 줌
 const whenText = t => `${dayOf(t)} ${clock(t)}`;
 // 요청 번호는 보낸 시각(UTC): ask-YYYYMMDDhhmmssmmm
 const sentTime = id => Date.parse(id.replace(/^ask-(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d).*$/, '$1-$2-$3T$4:$5:$6Z')) || 0;
 let answersDrawn = '';
 const RECENT = 10; // 수정 노트의 답변 화면에 띄우는 수. 나머지는 record 화면에서 봄
 // 요청 기록(최신순). 이 기기에 요청 내용이 남아 있지 않은 답(다른 기기에서 보낸 것 등)도 넣음
-function history(keep) {
+function pastRequests(keep) {
   const mineIds = new Set(box.msgs.map(m => m.id));
-  // 이 기기에 요청 내용이 남아 있지 않은 답(다른 기기에서 보낸 것 등)
   const others = [...new Set(box.replies.match(/^## .*$/gm)?.map(h => h.match(/ask-\d+/)?.[0]).filter(Boolean))]
     .filter(id => !mineIds.has(id) && keep({ id })).map(id => ({ id, at: sentTime(id) }));
   return [...box.msgs.filter(m => textOf(m) && keep(m)), ...others].sort((a, b) => b.at - a.at);
 }
 function drawAnswers() {
-  const all = history(inNotes), list = all.slice(0, RECENT);
+  const all = pastRequests(inNotes), list = all.slice(0, RECENT);
   const now = JSON.stringify([all.length, list.map(m => [m.id, m.text ? textOf(m) : '', answerFor(m.id) || stateOf(m)])]);
   if (now === answersDrawn) return;
   answersDrawn = now;
@@ -272,7 +272,7 @@ function drawAnswers() {
       if (m.kind !== 'notes') break;
     }
     const reply = bubble('answer', ''), t = answer && answeredAt(m.id);
-    reply.append(label('답변', answer ? (t ? whenText(t) : '시각 모름') : '아직 없음'), bubble('', answer ? answer.replace(/\*\*|`/g, '') : stateOf(m)));
+    reply.append(label('답변', answer ? (t ? whenText(t) : '시각 모름') : '아직 없음'), bubble('', answer ? plain(answer) : stateOf(m)));
     card.append(reply);
     return card;
   }));
@@ -290,13 +290,13 @@ function drawRecord() {
   let day = '';
   // 요청 내용이나 답에 검색어의 낱말이 모두 들어 있는 것만 (대소문자 구분 없음)
   const words = $('recordFind').value.toLowerCase().split(/\s+/).filter(Boolean);
-  const found = m => { const text = `${m.text ? textOf(m) : ''}\n${(answerFor(m.id) || '').replace(/\*\*|`/g, '')}`.toLowerCase(); return words.every(w => text.includes(w)); };
-  const rows = history(() => true).filter(found).reverse().flatMap(m => {
+  const found = m => { const text = `${m.text ? textOf(m) : ''}\n${plain(answerFor(m.id))}`.toLowerCase(); return words.every(w => text.includes(w)); };
+  const rows = pastRequests(() => true).filter(found).reverse().flatMap(m => {
     const answer = answerFor(m.id), t = answer && answeredAt(m.id), out = [];
     if (m.at && dayOf(m.at) !== day) out.push(bubble('day', day = dayOf(m.at)));
     out.push(m.text ? mine(m) : bubble('me', '이 기기에 요청 내용이 남아 있지 않아요.'));
     out.push(bubble('state', `요청 ${m.at ? whenText(m.at) : '시각 모름'}${answer ? '' : ' · ' + stateOf(m)}`));
-    if (answer) out.push(bubble('reply', answer.replace(/\*\*|`/g, '')), bubble('when', `답변 ${t ? whenText(t) : '시각 모름'}`));
+    if (answer) out.push(bubble('reply', plain(answer)), bubble('when', `답변 ${t ? whenText(t) : '시각 모름'}`));
     return out;
   });
   if (!rows.length) rows.push(bubble('day', words.length ? '찾는 내용이 없어요.' : '아직 기록이 없어요.'));
@@ -363,7 +363,7 @@ function drawClaude() {
     } else if (answer) {
       out.push(bubble('reply', answer));
       const t = answeredAt(m.id);
-      if (t) out.push(bubble('when', `${dayOf(t)} ${clock(t)}`));
+      if (t) out.push(bubble('when', whenText(t)));
     }
     else if (m.sentAt && !cancelled(m)) {
       const dots = bubble('reply typing', '');
@@ -407,7 +407,6 @@ const talking = () => current === 'claude' && !$('view').hidden && $('home').hid
 function openClaude() {
   zoom?.cancel();
   home(false);
-  localStorage.setItem('claudeOpened', Date.now());
   current = 'claude';
   if (!tabs.has(current)) tabs.set(current, { rec: { id: current, name: 'Claude', icon: CLAUDE_ICON }, frame: $('claude'), screen: true });
   drawn = '';

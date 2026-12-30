@@ -63,7 +63,6 @@ async function openNotes(fileId) {
 }
 
 const inOrder = () => [...groups].sort((a, b) => (b.id === ALL) - (a.id === ALL) || a.name.localeCompare(b.name, 'ko'));
-const shownItems = g => g.items;
 // 화면에 보이는 순서: 지금 있는 앱 → 공통 → 가장 최근에 항목을 추가한 앱
 function screenOrder() {
   const here = !$('view').hidden && $('home').hidden ? current : null; // 홈에 있으면 '지금 있는 앱'은 없음
@@ -144,7 +143,7 @@ let undone = []; // { groupId, before: 완료할 때 그 앞에 있던 줄의 id
 const place = (ids, q) => ids.reduce((at, id, i) => q.before.has(id) ? i + 1 : at, 0);
 // 화면에 보이는 순서: 남은 항목 사이에 '되돌리기' 줄을 끼운 것
 function lineUp(g) {
-  const lines = shownItems(g).map(it => ({ id: it.id, it }));
+  const lines = g.items.map(it => ({ id: it.id, it }));
   for (const q of undone) if (q.groupId === g.id) lines.splice(place(lines.map(l => l.id), q), 0, { id: q.item.id, q });
   return lines;
 }
