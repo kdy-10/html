@@ -10,6 +10,27 @@ const save = rec => req(files('readwrite').put(rec));
 const loadAll = async () => (await req(files('readonly').getAll())).map(r => tabs.has(r.id) ? tabs.get(r.id).rec : r);
 const load = async () => (await loadAll()).filter(r => !r.trashed); // 휴지통 제외
 
+async function ensureBuiltins() {
+  const all = await load();
+  if (!all.some(r => r.id === 'gallery')) {
+    try {
+      const res = await fetch('photo_box.html');
+      if (res.ok) {
+        const html = await res.text();
+        await save({ id: 'gallery', name: '사진 보관함', fileName: 'photo_box.html', source: 'photo_box.html', html, icon: await findIcon(html), store: {} });
+      }
+    } catch {}
+  }
+  if (!all.some(r => r.terminal)) {
+    try {
+      const res = await fetch('Terminal.html');
+      if (res.ok) {
+        const html = await res.text();
+        await save({ name: 'Terminal', html, store: {}, terminal: true });
+      }
+    } catch {}
+  }
+}
 async function init() {
   const open = indexedDB.open('html-viewer', 3);
   open.onupgradeneeded = () => {
@@ -27,6 +48,7 @@ async function init() {
   await loadNotes();
   await loadWall();
   await render();
+  await ensureBuiltins();   // ← 추가
 }
 
 // ── 아이콘 ──
@@ -137,6 +159,10 @@ async function render() {
     const term = folderTree(all, await loadTermDirs(), true);
     tiles.push({ id: TERM, items: term.items(null), name: 'Terminal', opened: Math.max(0, ...all.filter(r => r.term).map(r => r.opened || 0)),
       order: (await req(meta('readonly').get('termorder'))) ?? 1e9 });
+  }
+  if (!q) {
+  tiles.push({ rec: { id: 'claude', name: 'Claude', icon: CLAUDE_ICON }, name: 'Claude', opened: 0, order: 1e9 - 1 });
+  tiles.push({ rec: { id: 'record', name: 'Record', icon: CLAUDE_ICON }, name: 'Record', opened: 0, order: 1e9 - 2 });
   }
   tiles.sort(byOrder);
   $('empty').hidden = tiles.length > 0;
@@ -447,7 +473,7 @@ async function openGallery() {
     const res = await fetch('photo_box.html');
     if (!res.ok) throw new Error('photo_box');
     const html = await res.text();
-    rec = { id: 'gallery', hidden: true, name: '사진 보관함', fileName: 'photo_box.html', source: 'photo_box.html', html, icon: await findIcon(html), store: {} };
+    rec = { id: 'gallery', name: '사진 보관함', fileName: 'photo_box.html', source: 'photo_box.html', html, icon: await findIcon(html), store: {} };
     await save(rec);
   }
   run(rec);
