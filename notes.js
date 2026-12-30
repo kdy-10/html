@@ -571,6 +571,56 @@ $('export').onclick = async () => {
   a.href = URL.createObjectURL(file); a.download = file.name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 };
+// ── 정보 ── 검색창에 info 나 information 을 치고 Enter: 저장 공간과 앱별 크기
+const sizeText = n => {
+  let i = 0;
+  while (n >= 1024 && i < 3) { n /= 1024; i++; }
+  return `${i && n < 10 ? n.toFixed(1) : Math.round(n)}${['B', 'KB', 'MB', 'GB'][i]}`;
+};
+async function appSizes() {
+  const s = appFiles('readonly'), k = s.getAllKeys(), v = s.getAll();
+  await new Promise((ok, no) => { s.transaction.oncomplete = ok; s.transaction.onabort = () => no(s.transaction.error); });
+  const kept = new Map();
+  k.result.forEach(([id], i) => {
+    const parts = [], text = new Blob([JSON.stringify(pack(v.result[i], parts))]);
+    kept.set(id, (kept.get(id) || 0) + parts.reduce((sum, p) => sum + p.size, text.size));
+  });
+  const sizes = new Map();
+  for (const r of await loadAll()) {
+    // 숨긴 앱(터미널, 사진 보관함)은 이름을 드러내지 않고 합쳐서 보여 줌
+    const name = r.hidden || r.terminal ? '기타' : r.trashed ? `${r.name} (휴지통)` : r.name;
+    const size = new Blob([r.html, JSON.stringify(r.store || {})]).size + (kept.get(r.id) || 0);
+    sizes.set(name, (sizes.get(name) || 0) + size);
+  }
+  return [...sizes].sort((a, b) => b[1] - a[1]);
+}
+async function openInfo() {
+  const list = $('infoList');
+  const row = (label, value) => {
+    const line = el('div', 'history-row');
+    line.append(el('span', '', label), el('span', 'history-when', value));
+    return line;
+  };
+  list.replaceChildren(el('p', 'hint', '계산하는 중'));
+  $('infoBox').showModal();
+  const space = await navigator.storage?.estimate?.().catch(() => null);
+  const sizes = await appSizes();
+  list.replaceChildren(
+    row('뷰어 버전', $('viewerVer').textContent),
+    row('사용 중', space ? sizeText(space.usage) : '알 수 없음'),
+    row('한도 (약)', space ? sizeText(space.quota) : '알 수 없음'),
+    el('p', 'hint', '앱별 크기'),
+    ...sizes.map(([name, size]) => row(name, sizeText(size))));
+}
+$('search').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.isComposing || !['info', 'information'].includes(searched())) return;
+  e.preventDefault();
+  $('search').value = '';
+  $('search').blur();
+  render();
+  openInfo().catch(() => say('정보를 불러오지 못했습니다.'));
+});
+
 $('import').onclick = () => { $('backupBox').close(); pick($('importPicker'), restore); };
 
 // 수정노트(fix_note) 백업과 뷰어 백업을 모두 읽음. 지금 있는 내용은 지우지 않고 합침
