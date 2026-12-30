@@ -238,7 +238,13 @@ function appTile(rec, extra) {
   li.dataset.key = 'a' + rec.id;
   const open = el('button', 'open');
   open.append(iconEl(rec), el('span', 'name', (rec.fav ? '★ ' : '') + label(rec)));
-  open.onclick = () => { const from = open.firstChild.getBoundingClientRect(); extra?.(); run(rec, from); };
+  open.onclick = () => {
+    const from = open.firstChild.getBoundingClientRect();
+    extra?.();
+    if (rec.id === 'claude') { home(false); zoomView(from, true); return openClaude(); }
+    if (rec.id === 'record') { home(false); zoomView(from, true); return openRecord(); }
+    run(rec, from);
+  };
   li.append(open);
   return li;
 }
