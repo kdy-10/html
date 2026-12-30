@@ -467,7 +467,7 @@ addEventListener('message', e => {
   save(tab.rec).catch(() => say('입력 내용을 저장하지 못했습니다. 저장 공간을 확인해 주세요.'));
 });
 
-// ── 앱이 맡기는 파일 (Blob) ── 백업에는 넣지 않음
+// ── 앱이 맡기는 파일 (Blob) ──
 const filesOf = id => IDBKeyRange.bound([id], [id, []]);
 const appFiles = mode => db.transaction('appfiles', mode).objectStore('appfiles');
 const dropFiles = id => req(appFiles('readwrite').delete(filesOf(id)));
